@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>田上音霊 (Pro版)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+        }
+        .result-box {
+            font-weight: bold;
+            color: #0d6efd;
+        }
+        .card-header {
+            background-color: #0d6efd;
+            color: white;
+            font-weight: bold;
+        }
+        .footer-note {
+            font-size: 0.8rem;
+            color: #6c757d;
+        }
+        /* 管理エリア用のスタイル */
+        .admin-card {
+            border-color: #ffc107;
+        }
+        .admin-header {
+            background-color: #ffc107;
+            color: #212529;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-4" style="max-width: 600px;">
+
+    <div class="text-center mb-4">
+        <h2>⭐️ 田上音霊数 ⭐️</h2>
+        <p class="text-muted">Pro版 v2.0 (データ管理機能付)</p>
+    </div>
+
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-3">
+        <button type="button" id="btn-clear" class="btn btn-outline-secondary btn-sm">すべてクリア</button>
+    </div>
+
+    <form id="calcForm">
+        <div class="card mb-3 shadow-sm">
+            <div class="card-header">漢字画数</div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <label for="kanmoji" class="form-label">漢文字</label>
+                    <input type="text" class="form-control" id="kanmoji" placeholder="漢字を入力">
+                </div>
+                <div class="text-end">
+                    詳細: <span id="kanKakusu" class="result-box">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3 shadow-sm">
+            <div class="card-header">音霊数 (カタカナ・英字)</div>
+            <div class="card-body">
+
+                <div class="mb-3 border-bottom pb-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-8">
+                            <input type="text" class="form-control oto-input" placeholder="音霊1" data-target="otoResult1">
+                        </div>
+                        <div class="col-4 text-end">
+                            <span id="otoResult1" class="result-box">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3 border-bottom pb-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-8">
+                            <input type="text" class="form-control oto-input" placeholder="音霊2" data-target="otoResult2">
+                        </div>
+                        <div class="col-4 text-end">
+                            <span id="otoResult2" class="result-box">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3 border-bottom pb-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-8">
+                            <input type="text" class="form-control oto-input" placeholder="音霊3" data-target="otoResult3">
+                        </div>
+                        <div class="col-4 text-end">
+                            <span id="otoResult3" class="result-box">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-8">
+                            <input type="text" class="form-control oto-input" placeholder="音霊4" data-target="otoResult4">
+                        </div>
+                        <div class="col-4 text-end">
+                            <span id="otoResult4" class="result-box">-</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="d-grid gap-2 mb-5">
+            <button type="button" id="btn-calc" class="btn btn-primary btn-lg">音霊計算</button>
+        </div>
+    </form>
+
+    <div class="card admin-card mb-5 shadow-sm">
+        <div class="card-header admin-header">
+            🛠 メンテナンス（漢字登録）
+        </div>
+        <div class="card-body">
+            <p class="small text-muted mb-2">計算結果が出ない「未登録の漢字」をここから追加できます。</p>
+
+            <div class="input-group mb-3">
+                <input type="text" class="form-control" id="new-kanji" placeholder="漢字 (例: 竈)">
+                <input type="number" class="form-control" id="new-kaku" placeholder="画数 (例: 21)">
+                <button class="btn btn-dark" type="button" id="btn-add-kanji">追加</button>
+            </div>
+
+            <hr>
+            <p class="small text-muted mb-2">
+                追加したデータを含む最新のCSVファイルをダウンロードします。<br>
+                ダウンロードしたファイルを、元の <strong>kakusu.csv</strong> と置き換えてください。
+            </p>
+            <div class="d-grid">
+                <button type="button" id="btn-download-csv" class="btn btn-outline-secondary">
+                    💾 最新データを保存 (kakusu.csv)
+                </button>
+            </div>
+        </div>
+    </div>
+    <div class="mt-5 footer-note bg-white p-3 rounded shadow-sm">
+        <h6>特殊な読みの数値</h6>
+        <ul class="mb-0">
+            <li>ヤ行「い」:40 / 「え」:39</li>
+            <li>ワ行「ヰ」:50 / 「う」:48 / 「ヱ」:49 / 「ヲ」:47</li>
+            <li>「ン」:1 / 「ん」:10</li>
+        </ul>
+        <div class="text-center mt-3">&copy; 地震星</div>
+    </div>
+</div>
+
+<script src="js/script.js"></script>
+</body>
+</html>

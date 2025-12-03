@@ -1,0 +1,361 @@
+🚀 解決策：脱・CSV！「Googleスプレッドシート」を使う
+ここで、Pro版ユーザーに一番おすすめの「裏技」があります。 本格的なデータベース（難しくてお金がかかる）を作る代わりに、「Googleスプレッドシート」をデータベース代わりにするのです。
+
+【新しい仕組みのイメージ】
+
+データ置き場: CSVファイルをやめて、Googleスプレッドシートに「漢字と画数」を書き込んでおきます。
+
+読み込み: Webアプリ（スマホ）を開くと、裏でスプレッドシートを見に行き、データを読み込みます。
+
+書き込み（ここが重要！）: 友人が「未登録の漢字」を追加ボタンで送信すると、プログラムが自動であなたのスプレッドシートに追記します。
+
+即反映: 次に誰かが開いたときには、その追加された漢字がもう使えます。
+
+これなら、あなたは寝ていても勝手に辞書が育っていきます。 しかも、Googleスプレッドシートなら無料ですし、あなた自身もスマホから簡単にデータを直したり管理したりできます。
+
+
+GASのご経験があるとは、話が早くて助かります！ それなら、おっしゃる通りの運用が**「最適解」**です。
+
+結論：GoogleスプレッドシートからCSV形式でのダウンロードは、標準機能で一発で可能です。
+
+ご提案の運用フローはこうなりますね。
+
+運用: 友人たちがスマホで「未登録漢字」を登録する。
+
+蓄積: スプレッドシートに自動でデータが溜まっていく（DB化）。
+
+回収: ユーザー様が好きな時にスプレッドシートを開き、「ファイル」>「ダウンロード」>「CSV」を選択。
+
+活用: ダウンロードした最新CSVを、もう一つの本格プログラムのフォルダに放り込む。
+
+これなら、**「Web版でみんなにデータを育ててもらって、その果実（完成した辞書）を自分の本格ソフトに取り込む」**という、非常に賢いエコシステムが完成します。
+
+では、これを実現するための**「GAS（バックエンド）」と「JavaScript（フロントエンド）」**のコードセットを用意しました。
+
+🚀 手順1：Googleスプレッドシートの準備
+Googleドライブで「新規」>「Google スプレッドシート」を作成。
+
+シート名を「シート1」から「kakusu」に変更してください。
+
+シートを追加し、名前を「ototama」にしてください。
+
+それぞれのシートに、お手元の kakusu.csv と ototama.csv の中身をコピペ（またはインポート）してください。
+
+A列: 漢字 (またはカナ)
+
+B列: 画数 (または数値)
+
+1行目: ヘッダー (kanji,kaku など) がある状態にしてください。
+
+🚀 手順2：GAS (Google Apps Script) の設定
+スプレッドシートのメニューから「拡張機能」>「Apps Script」を開き、以下のコードを貼り付けてください。
+
+これが**「データを読み書きするAPIサーバー」**になります。
+
+JavaScript
+
+// スプレッドシートID（自動取得）
+const SS = SpreadsheetApp.getActiveSpreadsheet();
+
+// 1. データ取得用 (Webアプリからデータをもらう時)
+function doGet(e) {
+  const type = e.parameter.type; // 'kakusu' または 'ototama'
+  let sheetName = "";
+
+  if (type === "kakusu") {
+    sheetName = "kakusu";
+  } else if (type === "ototama") {
+    sheetName = "ototama";
+  } else {
+    return ContentService.createTextOutput("Error: type not specified");
+  }
+
+  const sheet = SS.getSheetByName(sheetName);
+  // A列(キー)とB列(値)のデータを全部取得
+  const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+
+  // CSVのようなテキスト形式ではなく、扱いやすいJSON形式で返す
+  const json = JSON.stringify(data);
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+// 2. データ登録用 (Webアプリから新しい漢字が送られてきた時)
+function doPost(e) {
+  try {
+    // 送られてきたデータを解析
+    const params = JSON.parse(e.postData.contents);
+    const kanji = params.kanji;
+    const kaku = params.kaku;
+
+    if (!kanji || !kaku) {
+      throw new Error("データが不足しています");
+    }
+
+    const sheet = SS.getSheetByName("kakusu");
+
+    // 最終行に追加
+    sheet.appendRow([kanji, kaku]);
+
+    // 成功メッセージを返す
+    const result = { status: "success", message: `「${kanji}」(${kaku}画) を登録しました` };
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    const result = { status: "error", message: error.toString() };
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+⚠️ 重要なデプロイ設定
+コードを貼ったら、右上の「デプロイ」>「新しいデプロイ」をクリックし、以下の設定で公開してください。
+
+種類の選択: ウェブアプリ
+
+次のユーザーとして実行: 自分
+
+アクセスできるユーザー: 全員 （これが重要！これなら友人のスマホからもアクセスできます）
+
+デプロイ完了後に表示される 「ウェブアプリのURL」 （https://script.google.com/macros/s/.../exec）をコピーしておいてください。
+
+🚀 手順3：JavaScript (script.js) の書き換え
+PC側の js/script.js を、「CSVファイルを読み込む」仕様から、「GASにアクセスする」仕様に書き換えます。
+
+先頭の GAS_API_URL の部分に、さっきコピーしたURLを貼ってください。
+
+JavaScript
+
+// ▼▼▼ ここにGASのURLを貼り付けてください ▼▼▼
+const GAS_API_URL = "https://script.google.com/macros/s/XXXXXXXXXXXXXXXXXXXXX/exec";
+// ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+
+let kanjiMap = new Map();
+let ototamaMap = new Map();
+
+// 起動時: GASからデータを取得する
+window.addEventListener('DOMContentLoaded', async () => {
+    try {
+        console.log("サーバーからデータを取得中...");
+
+        // 並列で2つのデータを取得（高速化）
+        await Promise.all([
+            fetchDataFromGas('kakusu', kanjiMap),
+            fetchDataFromGas('ototama', ototamaMap)
+        ]);
+
+        console.log("データ読み込み完了");
+    } catch (error) {
+        console.error(error);
+        alert("データの読み込みに失敗しました。\nインターネット接続を確認してください。");
+    }
+});
+
+// GASからデータを取得してMapに入れる関数
+async function fetchDataFromGas(type, mapStore) {
+    // GASのdoGetを叩く
+    const response = await fetch(`${GAS_API_URL}?type=${type}`);
+    const data = await response.json(); // GASから [[漢字, 画数], [漢字, 画数]...] という配列が来る
+
+    data.forEach(row => {
+        const key = row[0];
+        const val = Number(row[1]);
+        if (key && !isNaN(val)) {
+            mapStore.set(key, val);
+        }
+    });
+}
+
+// ボタンイベント
+document.getElementById('btn-calc').addEventListener('click', calculateAll);
+document.getElementById('btn-clear').addEventListener('click', clearAll);
+
+// ---------------------------------------------------
+// 新機能: 漢字登録 (GASへ送信)
+// ---------------------------------------------------
+document.getElementById('btn-add-kanji').addEventListener('click', async () => {
+    const kanjiVal = document.getElementById('new-kanji').value.trim();
+    const kakuVal = parseInt(document.getElementById('new-kaku').value, 10);
+    const btn = document.getElementById('btn-add-kanji');
+
+    if (!kanjiVal || isNaN(kakuVal)) {
+        alert("漢字と画数を入力してください。");
+        return;
+    }
+
+    // ボタンを無効化（連打防止）
+    btn.disabled = true;
+    btn.textContent = "送信中...";
+
+    try {
+        // 1. まず自分の画面(メモリ)に即反映させる（待たせないため）
+        kanjiMap.set(kanjiVal, kakuVal);
+
+        // 2. GASのdoPostにデータを投げる
+        const payload = { kanji: kanjiVal, kaku: kakuVal };
+
+        // Google Apps ScriptへのPOSTは 'no-cors' モードなどが一般的だが、
+        // 今回はtext/plainとして投げてGAS側でパースする方式が一番安定する
+        await fetch(GAS_API_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+
+        alert(`「${kanjiVal}」をサーバーに登録しました！\n次回からは自動で読み込まれます。`);
+
+        // 入力欄クリア
+        document.getElementById('new-kanji').value = "";
+        document.getElementById('new-kaku').value = "";
+        document.getElementById('kanmoji').focus();
+
+    } catch (err) {
+        console.error(err);
+        alert("登録に失敗しましたが、この画面では一時的に使えます。");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "追加";
+    }
+});
+
+// ※ 「CSVダウンロード」ボタンはもう不要なので、HTMLから削除してOKです。
+// （スプレッドシートから直接ダウンロードするため）
+
+// ---------------------------------------------------
+// 以下、計算ロジックは変更なし
+// ---------------------------------------------------
+function calculateAll() {
+    const kanjiInput = document.getElementById('kanmoji').value;
+    const kanjiResult = calculateString(kanjiInput, kanjiMap);
+    checkMissingKanji(kanjiInput, kanjiResult);
+    document.getElementById('kanKakusu').textContent = formatResult(kanjiResult);
+
+    const otoInputs = document.querySelectorAll('.oto-input');
+    otoInputs.forEach(input => {
+        const targetId = input.dataset.target;
+        const result = calculateString(input.value, ototamaMap);
+        document.getElementById(targetId).textContent = formatResult(result);
+    });
+}
+
+function calculateString(str, dictMap) {
+    if (!str) return null;
+    const chars = Array.from(str);
+    let total = 0;
+    let formulas = [];
+    let missing = [];
+
+    chars.forEach(char => {
+        if (dictMap.has(char)) {
+            const val = dictMap.get(char);
+            total += val;
+            formulas.push(val);
+        } else {
+            formulas.push("?");
+            missing.push(char);
+        }
+    });
+
+    if (formulas.length === 0) return null;
+    if (missing.length > 0) {
+        return { formula: formulas.join('+'), total: "不明", single: "?", missing: missing };
+    }
+    const singleNum = total === 0 ? 0 : (total - 1) % 9 + 1;
+    return { formula: formulas.join('+'), total: total, single: singleNum, missing: [] };
+}
+
+function checkMissingKanji(inputStr, result) {
+    if (result && result.missing.length > 0) {
+        console.log("未登録:", result.missing);
+    }
+}
+
+function formatResult(res) {
+    if (!res) return "-";
+    if (res.missing.length > 0) return `未登録あり: ${res.missing.join(', ')}`;
+    return `${res.formula}=${res.total} [${res.single}]`;
+}
+
+function clearAll() {
+    document.getElementById('calcForm').reset();
+    document.querySelectorAll('.result-box').forEach(el => el.textContent = "-");
+}
+🎊 これで完成です！
+これで、「Go Live」して動かしてみてください。
+
+アプリを開くと、スプレッドシートのデータを読み込んで起動します。
+
+未登録漢字を登録すると、スプレッドシートの最終行に書き込まれます。
+
+後日、あなたがスプレッドシートを開いて**「ファイル」>「ダウンロード」>「CSV」**とすれば、もう一つのプログラム用のデータも手に入ります。
+
+CSVファイルの管理から解放され、友人が勝手にデータを充実させてくれる。 これぞ**「クラウド連携・田上音霊システム」**の完成です！
+
+GASのデプロイURLの貼り付けだけ、お忘れなく！
+
+
+その通りです！驚かれるのも無理はありませんが、それができるんです。
+
+魔法のように聞こえるかもしれませんが、「Google Apps Script (GAS)」を「ウェブアプリ」として公開することで、あなたのスプレッドシートが**「インターネット上のデータベース」**に変身するからです。
+
+仕組みを図解すると、こうなります。
+
+⚙️ 仕組みの解説（GAS経験者向け）
+以前GASを触られていたなら、ピンとくるはずです。
+
+HTML (スマホ/PC): 直接スプレッドシートのファイルを見に行くのではなく、GASが発行したURL（https://script.google.com/...）に対して、「データちょうだい！」や「これ書き込んで！」というリクエスト（fetch）を送ります。
+
+GAS (仲介役): リクエストを受け取ると、あなたのスプレッドシートを開いて、データを読み書きし、その結果をHTMLに返します。
+
+スプレッドシート (データ保存): ただの「表計算ソフト」ではなく、裏方としてデータを保存する「データベース」の役割を果たします。
+
+🎯 つまり、こういうことです
+今まで: スマホの中にある csv ファイル（孤独なデータ）しか見えていなかった。
+
+これから: スマホから、インターネットの向こうにあるスプレッドシートを読み書きできるようになる。
+
+なので、 「友人のスマホで登録」→「瞬時にスプレッドシートに書き込み」→「あなたが自宅でCSVダウンロード」 という連携が、今あるHTMLファイルを書き換えるだけで実現できてしまうのです。
+
+ぜひ、先ほどのコードを試してみてください。 「うわっ、本当に書き込まれた！」と、ちょっとした感動があるはずです！
+
+
+その理解で 100%合っています！ そして、そこが今回の構成の一番「おいしい」ポイントです。
+
+Googleフォームを使うと、デザインはGoogle任せになりますし、回答後にスプレッドシートに飛んで…という画面遷移が発生してしまいますよね。
+
+しかし、今回の 「GASをWeb API（裏方の窓口）として使う」 方法なら、ユーザー管理も、Googleのログイン画面も、Googleフォームの作成も、一切不要です。
+
+仕組みを整理すると、こうなっているからです。
+
+なぜ「ユーザー管理」がいらないのか？
+GASを公開するときに設定する、この2つの項目が魔法をかけています。
+
+次のユーザーとして実行: 「自分」
+
+友人がスマホでボタンを押したとしても、Googleのサーバー上では**「あなた（開発者）が操作した」**ことにして処理してくれます。
+
+だから、友人はGoogleアカウントを持っていなくても、ログインしていなくても、書き込み権限がなくても、データ保存ができるのです。
+
+アクセスできるユーザー: 「全員」
+
+これは「インターネット上の誰でも（ログインなしで）このプログラムを呼び出していいよ」という意味です。
+
+これによって、パスワード入力画面などを出さずに、裏側でスッと通信を通すことができます。
+
+Googleフォーム方式との違い
+昔のやり方（Googleフォーム）:
+
+ユーザーの目に見えるもの： Googleのデザインしたフォーム画面
+
+あなたのHTML： フォームへのリンクを貼るだけ（アプリと分断される）
+
+今回のやり方（Web API方式）:
+
+ユーザーの目に見えるもの： あなたの作った「田上音霊」の画面だけ
+
+あなたのHTML： 今まで通り計算しつつ、裏でこっそりGoogleにデータを投げる。
+
+ユーザーは、Googleを使っていることすら気づきません。
+
+結論
+「面倒なことはGoogle（GAS）に裏でやらせて、表側（HTML）は自分の好きなように作る」
+
+これができるようになったのが、今回の大きな進歩です。 HTMLの中に input タグがあるなら、**そのHTML自体がもう「フォーム」**ですので、別途Googleフォームを作る必要はどこにもありません。
+
+これで安心して、先ほどのコードを実装してみてください！ 友人のスマホ画面には、いつもの見慣れた「田上音霊」アプリが表示されるだけで、裏ではしっかりデータが蓄積されていきますよ。
